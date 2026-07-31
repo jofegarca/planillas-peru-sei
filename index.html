@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planillas Perú - Sistema de Reembolso de Movilidad</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- SweetAlert2 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+  <!-- Google Fonts (Inter) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --primary-color: #0d6efd;
+      --primary-hover: #0b5ed7;
+      --bg-light: #f4f6f9;
+      --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-light);
+      color: #333;
+    }
+    .navbar-brand {
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .nav-link.active {
+      font-weight: 600;
+      border-bottom: 3px solid #fff;
+    }
+    .card {
+      border: none;
+      border-radius: 10px;
+      box-shadow: var(--card-shadow);
+      transition: transform 0.2s ease-in-out;
+    }
+    .config-bar {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #fff;
+    }
+    .stat-card {
+      border-left: 4px solid var(--primary-color);
+    }
+    .avatar-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background-color: #e2e8f0;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+    }
+    .maestro-card {
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .page-section {
+      display: none;
+    }
+    .page-section.active {
+      display: block;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .table-hover tbody tr:hover {
+      background-color: rgba(13, 110, 253, 0.04);
+    }
+    .btn-custom-outline {
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      background: #fff;
+    }
+    .btn-custom-outline:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .badge-soft-success {
+      background-color: #dcfce7;
+      color: #15803d;
+    }
+    .badge-soft-warning {
+      background-color: #fef9c3;
+      color: #a16207;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA DE CONFIGURACIÓN DE ARCHIVO EXCEL (TOP BAR) -->
+  <div class="config-bar py-2 px-3 shadow-sm">
+    <div class="container-fluid">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center text-white">
+          <i class="bi bi-file-earmark-excel fs-4 me-2 text-success"></i>
+          <div>
+            <div class="fw-bold small">Fuente Datos Excel (Maestros)</div>
+            <span id="excelStatusBadge" class="badge badge-soft-warning">No Cargado</span>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <label class="btn btn-success btn-sm mb-0 cursor-pointer shadow-sm">
+            <i class="bi bi-upload"></i> Subir Archivo Local (.xlsx)
+            <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="d-none" onchange="cargarExcelDesdeArchivo(event)">
+          </label>
+          <button class="btn btn-outline-danger btn-sm" onclick="reiniciarTodoElSistema()" title="Limpiar todos los datos para pruebas desde cero">
+            <i class="bi bi-trash3"></i> Limpiar Todo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVBAR PRINCIPAL -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top shadow">
+    <div class="container-fluid">
+      <a class="navbar-brand d-flex align-items-center" href="#" onclick="showSection('maestros')">
+        <i class="bi bi-calculator-fill fs-3 me-2"></i> Planillas Perú
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item">
+            <a class="nav-link active" id="nav-maestros" href="#" onclick="showSection('maestros')">
+              <i class="bi bi-people-fill me-1"></i> Gestión de Maestros
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" id="nav-planillas" href="#" onclick="showSection('planillas')">
+              <i class="bi bi-folder-check me-1"></i> Planillas Generadas
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" id="nav-planilla-form" href="#" onclick="showSection('planilla-form')">
+              <i class="bi bi-file-earmark-spreadsheet me-1"></i> Detalle / Formulario Planilla
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" id="nav-config" href="#" onclick="showSection('config')">
+              <i class="bi bi-gear-fill me-1"></i> Configurar Programa
+            </a>
+          </li>
+        </ul>
+        <span class="navbar-text text-white small" id="regionHeaderDisplay">
+          <i class="bi bi-building"></i> SEI
+        </span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <div class="container-fluid py-4">
+
+    <!-- ================================================================= -->
+    <!-- PESTAÑA 1: GESTIÓN DE MAESTROS (CRUD DINÁMICO & RESPONSIVE) -->
+    <!-- ================================================================= -->
+    <section id="section-maestros" class="page-section active">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+          <h3 class="fw-bold mb-0 text-slate-800"><i class="bi bi-person-badge text-primary"></i> Módulo de Gestión de Maestros</h3>
+          <p class="text-muted small mb-0">Gestión de maestros con soporte dinámico para cualquier estructura de columnas Excel.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-info shadow-sm" onclick="refrescarDataMaestros()" title="Refrescar la vista y datos del Excel cargado">
+            <i class="bi bi-arrow-clockwise"></i> Refrescar Data
+          </button>
+          <button class="btn btn-outline-success shadow-sm" onclick="exportarExcelActualizado()">
+            <i class="bi bi-file-earmark-excel"></i> Descargar Excel Actualizado
+          </button>
+          <button class="btn btn-primary shadow-sm" onclick="abrirModalMaestro()">
+            <i class="bi bi-plus-lg"></i> + Registrar Nuevo Maestro
+          </button>
+        </div>
+      </div>
+
+      <!-- Tarjetas Estadísticas -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="card p-3 stat-card">
+            <div class="text-muted small fw-semibold">Total Maestros</div>
+            <div class="fs-3 fw-bold text-dark" id="statTotalMaestros">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card p-3 stat-card" style="border-left-color: #10b981;">
+            <div class="text-muted small fw-semibold">Maestros Activos</div>
+            <div class="fs-3 fw-bold text-success" id="statMaestrosActivos">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card p-3 stat-card" style="border-left-color: #f59e0b;">
+            <div class="text-muted small fw-semibold">Estacas Registradas</div>
+            <div class="fs-3 fw-bold text-warning" id="statEstacasCount">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card p-3 stat-card" style="border-left-color: #6366f1;">
+            <div class="text-muted small fw-semibold">Columnas Detectadas</div>
+            <div class="fs-3 fw-bold text-indigo" id="statHeadersCount">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Filtros y Búsqueda -->
+      <div class="card p-3 mb-4 bg-white shadow-sm">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-4">
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+              <input type="text" id="searchMaestro" class="form-control border-start-0 bg-light" placeholder="Buscar por Nombre, Apellidos, DNI..." oninput="filtrarMaestros()">
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <select id="filterEstado" class="form-select bg-light" onchange="filtrarMaestros()">
+              <option value="">-- Todos los Estados --</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <select id="filterEstaca" class="form-select bg-light" onchange="filtrarMaestros()">
+              <option value="">-- Todas las Estacas --</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-2 text-end">
+            <button class="btn btn-custom-outline w-100" onclick="limpiarFiltrosMaestros()"><i class="bi bi-x-circle"></i> Limpiar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VISTA EN TABLA (DESKTOP) CON CABECERAS DINÁMICAS -->
+      <div class="card shadow-sm d-none d-md-block">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="bg-light text-muted" id="maestrosTableHeader">
+                <tr>
+                  <th>Maestro / DNI</th>
+                  <th>Correo & Teléfono</th>
+                  <th>Estaca</th>
+                  <th>Barrio/Rama</th>
+                  <th>Monto Máx.</th>
+                  <th>Estado</th>
+                  <th class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="maestrosTableBody">
+                <tr>
+                  <td colSpan="7" class="text-center py-4 text-muted">Cargando datos de maestros...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2">
+          <span class="small text-muted" id="maestrosTableInfo">Mostrando 0 registros</span>
+          <nav>
+            <ul class="pagination pagination-sm mb-0" id="maestrosPagination"></ul>
+          </nav>
+        </div>
+      </div>
+
+      <!-- VISTA EN TARJETAS (DISPOSITIVOS MÓVILES) -->
+      <div class="d-block d-md-none">
+        <div id="maestrosCardsContainer" class="row g-3">
+          <!-- Tarjetas renderizadas dinámicamente -->
+        </div>
+        <div class="d-flex justify-content-center mt-3" id="maestrosMobilePagination"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- PESTAÑA 2: PLANILLAS GENERADAS -->
+    <!-- ================================================================= -->
+    <section id="section-planillas" class="page-section">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="bi bi-folder-fill text-primary"></i> Planillas Generadas</h2>
+        <div class="d-flex gap-2">
+          <select id="selectAnio" class="form-select" style="width: 160px;" onchange="cargarPlanillasPorAnio()">
+            <!-- Años cargados dinámicamente -->
+          </select>
+          <button class="btn btn-outline-primary" onclick="abrirModalNuevoAnio()"><i class="bi bi-calendar-plus"></i> + Nuevo Año</button>
+          <button class="btn btn-success" id="btnNuevaPlanilla" onclick="crearNuevaPlanilla()"><i class="bi bi-plus-circle"></i> Generar Planilla</button>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="bg-light">
+                <tr>
+                  <th>Código Planilla</th>
+                  <th>Fecha Creación</th>
+                  <th>Cant. Maestros</th>
+                  <th>Monto Total</th>
+                  <th>Estado</th>
+                  <th>Planilla del mes</th>
+                  <th class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="planillasTableBody">
+                <!-- Filas de planillas -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- PESTAÑA 3: FORMULARIO / DETALLE DE PLANILLA -->
+    <!-- ================================================================= -->
+    <section id="section-planilla-form" class="page-section">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="text-secondary"><i class="bi bi-file-earmark-spreadsheet-fill text-primary"></i> Planilla de Reembolso</h3>
+        <button class="btn btn-outline-secondary btn-sm" onclick="showSection('planillas')"><i class="bi bi-x-lg"></i> Cerrar</button>
+      </div>
+
+      <div class="d-flex gap-2 mb-3 bg-white p-2 border rounded shadow-sm">
+        <button class="btn btn-outline-secondary btn-sm" onclick="crearNuevaPlanilla()"><i class="bi bi-file-earmark-plus"></i> Nueva Planilla</button>
+        <button class="btn btn-outline-primary btn-sm" onclick="guardarPlanillaActual()"><i class="bi bi-save"></i> Guardar Planilla</button>
+        <button class="btn btn-outline-danger btn-sm" id="btnEliminarPlanilla" onclick="eliminarPlanillaActual()"><i class="bi bi-trash"></i> Eliminar Planilla</button>
+      </div>
+
+      <!-- Datos Generales -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light text-muted py-2 fw-bold">General</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="row align-items-center mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small">Código de Planilla:</label>
+                <div class="col-sm-7">
+                  <input type="text" id="pfCodPlanilla" class="form-control form-control-sm" placeholder="Ej: IP00000001" oninput="syncCurrentPlanillaForm()">
+                </div>
+              </div>
+              <div class="row align-items-center mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small">Fecha de Creación:</label>
+                <div class="col-sm-7">
+                  <input type="date" id="pfFecCrea" class="form-control form-control-sm" onchange="syncCurrentPlanillaForm()">
+                </div>
+              </div>
+              <div class="row align-items-center mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small">Total Maestros:</label>
+                <div class="col-sm-7">
+                  <input type="text" id="pfTotalMaestros" class="form-control form-control-sm bg-light" readonly disabled value="0">
+                </div>
+              </div>
+              <div class="row align-items-center mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small">Monto Total Planilla:</label>
+                <div class="col-sm-7">
+                  <input type="text" id="pfMontoTotal" class="form-control form-control-sm bg-light text-success fw-bold" readonly disabled value="S/. 0.00">
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="row align-items-center mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small">Cuenta a Cargar el Monto:</label>
+                <div class="col-sm-7">
+                  <input type="text" id="pfCuentaCargo" class="form-control form-control-sm bg-light" readonly disabled placeholder="Configurado en Programa">
+                </div>
+              </div>
+              <div class="row align-items-center mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small fw-bold text-primary">Planilla del mes:</label>
+                <div class="col-sm-7">
+                  <select id="pfMesPlanilla" class="form-select form-select-sm border-primary" onchange="syncCurrentPlanillaForm()">
+                    <option value="Enero">Enero</option>
+                    <option value="Febrero">Febrero</option>
+                    <option value="Marzo">Marzo</option>
+                    <option value="Abril">Abril</option>
+                    <option value="Mayo">Mayo</option>
+                    <option value="Junio">Junio</option>
+                    <option value="Julio">Julio</option>
+                    <option value="Agosto">Agosto</option>
+                    <option value="Setiembre">Setiembre</option>
+                    <option value="Octubre">Octubre</option>
+                    <option value="Noviembre">Noviembre</option>
+                    <option value="Diciembre">Diciembre</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row mb-2">
+                <label class="col-sm-5 col-form-label text-sm-end text-muted small">Notas / Observación:</label>
+                <div class="col-sm-7">
+                  <textarea id="pfNotas" class="form-control form-control-sm" rows="2" placeholder="Comentarios generales de la planilla..." oninput="syncCurrentPlanillaForm()"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Detalle de Maestros en la Planilla -->
+      <div class="card shadow-sm mb-3">
+        <div class="card-header bg-light text-muted py-2 fw-bold d-flex justify-content-between align-items-center">
+          <span>Detalle de Planilla</span>
+          <button class="btn btn-primary btn-sm" onclick="abrirModalRegistroPlanilla()"><i class="bi bi-plus"></i> Agregar Registro</button>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="min-height: 200px;">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="bg-light text-muted small text-center">
+                <tr>
+                  <th>Apellidos</th>
+                  <th>Nombres</th>
+                  <th>DNI</th>
+                  <th>Monto Máximo</th>
+                  <th>Monto Reembolso</th>
+                  <th>Observación</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="pfDetallesBody" class="text-center">
+                <!-- Registros agregados -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-footer bg-white text-center py-3 d-flex justify-content-center gap-3 flex-wrap">
+          <button class="btn btn-outline-secondary" onclick="abrirModalRegistroPlanilla()"><i class="bi bi-person-plus-fill"></i> Agregar Registro a Planilla</button>
+          <button class="btn btn-primary" onclick="exportarPlanillaPDF()"><i class="bi bi-file-earmark-pdf-fill"></i> Exportar Planilla</button>
+          <button class="btn btn-success" onclick="exportarFormatoBCP()"><i class="bi bi-file-earmark-excel-fill"></i> Exportar Formato</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- PESTAÑA 4: CONFIGURAR PROGRAMA -->
+    <!-- ================================================================= -->
+    <section id="section-config" class="page-section">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-gear-fill text-primary"></i> Configurar Programa</h2>
+      </div>
+
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <form id="configForm" onsubmit="guardarConfiguracion(event)">
+            <h5 class="text-primary mb-3"><i class="bi bi-building"></i> Información de la Región/Instituto</h5>
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Nombre de la Región/Instituto</label>
+                <input type="text" id="cfgNombreInstituto" class="form-control" placeholder="Ej: SEI">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Dirección de la Oficina</label>
+                <input type="text" id="cfgDireccionOficina" class="form-control" placeholder="Ej: Av. Grau 1560 - Piura">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Teléfono de la Región</label>
+                <input type="text" id="cfgTelefonoRegion" class="form-control">
+              </div>
+            </div>
+
+            <hr class="my-4">
+            <h5 class="text-primary mb-3"><i class="bi bi-person-badge"></i> Administración y Coordinación</h5>
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Nombre del Administrador</label>
+                <input type="text" id="cfgNombreAdministrador" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Cargo del Administrador</label>
+                <input type="text" id="cfgCargoAdministrador" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">E-Mail Coordinador</label>
+                <input type="email" id="cfgEmailCoordinador" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Teléfono Coordinador</label>
+                <input type="text" id="cfgTelefonoCoordinador" class="form-control">
+              </div>
+            </div>
+
+            <hr class="my-4">
+            <h5 class="text-primary mb-3"><i class="bi bi-person-hearts"></i> Asistencia y Voluntariado</h5>
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Nombre del Asistente</label>
+                <input type="text" id="cfgNombreAsistente" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Cargo del Asistente</label>
+                <input type="text" id="cfgCargoAsistente" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">E-Mail Asistente</label>
+                <input type="email" id="cfgEmailAsistente" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Teléfono del Asistente</label>
+                <input type="text" id="cfgTelefonoAsistente" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-bold text-muted">Cuenta de Voluntarios</label>
+                <input type="text" id="cfgCuentaVoluntarios" class="form-control" placeholder="Ej: per014215039 5108">
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+              <button type="submit" class="btn btn-primary px-5"><i class="bi bi-floppy"></i> Guardar Configuración</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODALES DE LA APLICACIÓN -->
+  <!-- ================================================================= -->
+
+  <!-- MODAL: CREAR / EDITAR MAESTRO (FORMULARIO GENERADO DINÁMICAMENTE SEGÚN CABECERAS EXCEL) -->
+  <div class="modal fade" id="modalMaestro" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title" id="modalMaestroTitle"><i class="bi bi-person-fill-add"></i> Registrar Maestro</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="maestroForm">
+            <input type="hidden" id="mIndex">
+            <div class="row g-3" id="dynamicMaestroFieldsContainer">
+              <!-- Los campos de las cabeceras del Excel se generarán dinámicamente aquí -->
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm px-4" onclick="guardarMaestro()"><i class="bi bi-check-circle"></i> Guardar Maestro</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR DETALLE EN PLANILLA (AUTOCOMPLETADO) -->
+  <div class="modal fade" id="modalRegistroPlanilla" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-light">
+          <h5 class="modal-title"><i class="bi bi-person-plus text-primary"></i> Agregar Registro a Planilla</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row mb-3 align-items-center">
+            <label class="col-sm-3 col-form-label text-sm-end fw-bold">Estaca:</label>
+            <div class="col-sm-9">
+              <input type="text" id="rpmEstaca" class="form-control bg-light" readonly disabled>
+            </div>
+          </div>
+
+          <div class="row mb-4 align-items-center">
+            <label class="col-sm-3 col-form-label text-sm-end fw-bold">Maestro:</label>
+            <div class="col-sm-9">
+              <select id="rpmSelectMaestro" class="form-select" onchange="onSelectMaestroPlanilla(this.value)">
+                <option value="">-- Buscar y seleccionar maestro --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-8">
+              <div class="row mb-2 align-items-center">
+                <label class="col-sm-4 col-form-label text-primary">Apellidos</label>
+                <div class="col-sm-8"><input type="text" id="rpmApellidos" class="form-control form-control-sm" readonly></div>
+              </div>
+              <div class="row mb-2 align-items-center">
+                <label class="col-sm-4 col-form-label text-primary">Nombres</label>
+                <div class="col-sm-8"><input type="text" id="rpmNombres" class="form-control form-control-sm" readonly></div>
+              </div>
+              <div class="row mb-2 align-items-center">
+                <label class="col-sm-4 col-form-label text-primary">DNI</label>
+                <div class="col-sm-8"><input type="text" id="rpmDNI" class="form-control form-control-sm" readonly></div>
+              </div>
+              <div class="row mb-2 align-items-center">
+                <label class="col-sm-4 col-form-label text-primary">Monto Máximo</label>
+                <div class="col-sm-8"><input type="text" id="rpmMontoMaximo" class="form-control form-control-sm" readonly></div>
+              </div>
+              <div class="row mb-2 align-items-center">
+                <label class="col-sm-4 col-form-label text-primary fw-bold">Monto (S/.)</label>
+                <div class="col-sm-8">
+                  <input type="number" step="0.01" id="rpmMonto" class="form-control bg-primary bg-opacity-10 border-primary fw-bold" placeholder="0.00">
+                </div>
+              </div>
+              <div class="row mb-2 align-items-center">
+                <div class="col-sm-8 offset-sm-4">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="rpmIsTwoMonths">
+                    <label class="form-check-label small" for="rpmIsTwoMonths">Reembolso por 2 meses (Duplica tope)</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <div class="h-100 d-flex flex-column">
+                <label class="text-primary text-center form-label small fw-bold">Observaciones</label>
+                <textarea id="rpmObservacion" class="form-control flex-grow-1" style="resize: none;" placeholder="Comentarios específicos..."></textarea>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer justify-content-center gap-3">
+          <button type="button" class="btn btn-outline-secondary px-4 py-2" onclick="guardarRegistroEnPlanilla()">Guardar Registro</button>
+          <button type="button" class="btn btn-outline-primary px-4 py-2" data-bs-dismiss="modal">Salir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR NUEVO AÑO -->
+  <div class="modal fade" id="modalNuevoAnio" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Crear Año de Planilla</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label small fw-bold">Año (Ej: 2026)</label>
+          <input type="number" id="inputNuevoAnio" class="form-control" value="2026">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="guardarNuevoAnio()">Crear Año</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- LIBRERÍAS DE JS VIA CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  
+  <!-- jsPDF UMD y puente window.jsPDF para jsPDF-AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    if (window.jspdf && window.jspdf.jsPDF) {
+      window.jsPDF = window.jspdf.jsPDF;
+    }
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- LÓGICA JAVASCRIPT MONOLÍTICA COMPLETA Y ROBUSTA -->
+  <script>
+    if (window.jspdf && window.jspdf.jsPDF && !window.jsPDF) {
+      window.jsPDF = window.jspdf.jsPDF;
+    }
+
+    const MESES_ANIO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Setiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+    // ==========================================
+    // ESTADO GLOBAL EN MEMORIA CON CABECERAS DINÁMICAS
+    // ==========================================
+    let state = {
+      excelUrl: localStorage.getItem('excel_url') || '',
+      excelHeaders: JSON.parse(localStorage.getItem('excel_headers')) || [],
+      maestros: JSON.parse(localStorage.getItem('maestros_data')) || [],
+      anios: JSON.parse(localStorage.getItem('anios_data')) || [
+        { id: 1, anio: 2026, planillas: [] }
+      ],
+      config: JSON.parse(localStorage.getItem('config_data')) || {
+        nombreInstituto: '',
+        direccionOficina: '',
+        telefonoRegion: '',
+        nombreAdministrador: '',
+        cargoAdministrador: '',
+        emailCoordinador: '',
+        telefonoCoordinador: '',
+        nombreAsistente: '',
+        cargoAsistente: '',
+        emailAsistente: '',
+        telefonoAsistente: '',
+        cuentaVoluntarios: ''
+      },
+      currentPlanilla: {
+        codPlanilla: '',
+        fecCrea: new Date().toISOString().split('T')[0],
+        cuentaCargo: '',
+        mesPlanilla: MESES_ANIO[new Date().getMonth()],
+        notas: '',
+        detalles: []
+      },
+      isEditingPlanilla: false,
+      originalCodPlanilla: null,
+      editingMaestroIndex: null,
+      editingDetailIndex: null,
+      selectedAnioId: 1,
+      paginationPage: 1,
+      paginationPageSize: 8,
+      filteredMaestros: []
+    };
+
+    function getFieldValue(obj, candidateKeys) {
+      if (!obj) return '';
+      for (const candidate of candidateKeys) {
+        if (obj[candidate] !== undefined && obj[candidate] !== null && String(obj[candidate]).trim() !== '') {
+          return String(obj[candidate]).trim();
+        }
+      }
+      const keys = Object.keys(obj);
+      for (const candidate of candidateKeys) {
+        const candClean = candidate.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const matchKey = keys.find(k => k.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === candClean);
+        if (matchKey && obj[matchKey] !== undefined && obj[matchKey] !== null) {
+          return String(obj[matchKey]).trim();
+        }
+      }
+      return '';
+    }
+
+    function runAutoTable(doc, options) {
+      if (typeof doc.autoTable === 'function') {
+        doc.autoTable(options);
+        return;
+      }
+      if (window.jsPDF && window.jsPDF.API && typeof window.jsPDF.API.autoTable === 'function') {
+        window.jsPDF.API.autoTable.call(doc, options);
+        return;
+      }
+      if (typeof window.jspdfAutotable === 'function') {
+        window.jspdfAutotable(doc, options);
+        return;
+      }
+      if (window.jspdfAutotable && typeof window.jspdfAutotable.default === 'function') {
+        window.jspdfAutotable.default(doc, options);
+        return;
+      }
+      if (typeof autoTable === 'function') {
+        autoTable(doc, options);
+        return;
+      }
+      throw new Error('No se pudo invocar autoTable de jsPDF. Verifique la carga de librerías.');
+    }
+
+    // ==========================================
+    // INICIALIZACIÓN
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('excelUrlInput').value = state.excelUrl;
+      cargarFormularioConfig();
+      actualizarDropdownAnios();
+
+      if (state.maestros && state.maestros.length > 0) {
+        actualizarEstadoExcelBadge(true, state.maestros.length);
+        poblarFiltrosSelects();
+        filtrarMaestros();
+      } else {
+        actualizarEstadoExcelBadge(false, 0);
+        filtrarMaestros();
+      }
+    });
+
+    // ==========================================
+    // NAVEGACIÓN SINGLE PAGE APPLICATION (SPA)
+    // ==========================================
+    function showSection(sectionId) {
+      document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+      document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+
+      const targetSection = document.getElementById(`section-${sectionId}`);
+      const targetNav = document.getElementById(`nav-${sectionId}`);
+
+      if (targetSection) targetSection.classList.add('active');
+      if (targetNav) targetNav.classList.add('active');
+
+      if (sectionId === 'maestros') {
+        filtrarMaestros();
+      } else if (sectionId === 'planillas') {
+        actualizarDropdownAnios();
+      } else if (sectionId === 'planilla-form') {
+        if (!state.currentPlanilla.codPlanilla) {
+          crearNuevaPlanilla();
+        } else {
+          renderDetallePlanilla();
+        }
+      }
+    }
+
+    // ==========================================
+    // LECTURA DINÁMICA DE EXCEL CON SHEETJS
+    // ==========================================
+    function actualizarEstadoExcelBadge(loaded, count = 0) {
+      const badge = document.getElementById('excelStatusBadge');
+      if (loaded) {
+        badge.className = 'badge badge-soft-success';
+        badge.innerHTML = `<i class="bi bi-check-circle"></i> Cargado (${count} Maestros | ${state.excelHeaders.length} Cols)`;
+      } else {
+        badge.className = 'badge badge-soft-warning';
+        badge.innerText = 'No Cargado';
+      }
+    }
+
+    async function cargarExcelDesdeUrl(silencioso = false) {
+      const url = document.getElementById('excelUrlInput').value.trim();
+      if (!url) {
+        if (!silencioso) Swal.fire('Atención', 'Ingrese una URL o ruta de archivo válida.', 'warning');
+        return;
+      }
+      state.excelUrl = url;
+      localStorage.setItem('excel_url', url);
+
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('No se pudo descargar el archivo de la URL proporcionada.');
+        const arrayBuffer = await response.arrayBuffer();
+        parsearExcelBuffer(arrayBuffer);
+        if (!silencioso) Swal.fire('Éxito', `Archivo cargado correctamente desde ${url}`, 'success');
+      } catch (err) {
+        console.error(err);
+        actualizarEstadoExcelBadge(false);
+        if (!silencioso) {
+          Swal.fire('Error al cargar', 'No se pudo leer el archivo Excel desde la ruta especificada. Puedes seleccionar el archivo manualmente.', 'error');
+        }
+      }
+    }
+
+    function cargarExcelDesdeArchivo(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const arrayBuffer = evt.target.result;
+          parsearExcelBuffer(arrayBuffer);
+          Swal.fire('Éxito', `Archivo ${file.name} cargado correctamente.`, 'success');
+        } catch (err) {
+          console.error(err);
+          Swal.fire('Error', 'No se pudo parsear el archivo Excel seleccionado.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function formatDateForInput(val) {
+      if (!val) return '';
+      const sVal = String(val).trim();
+      if (!sVal) return '';
+
+      // YYYY-MM-DD nativo
+      if (/^\d{4}-\d{2}-\d{2}$/.test(sVal)) return sVal;
+
+      // DD/MM/YYYY o DD-MM-YYYY
+      const dmYMatch = sVal.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (dmYMatch) {
+        const day = dmYMatch[1].padStart(2, '0');
+        const month = dmYMatch[2].padStart(2, '0');
+        const year = dmYMatch[3];
+        return `${year}-${month}-${day}`;
+      }
+
+      // Número serial de Excel (ej: 46049)
+      if (!isNaN(val) && Number(val) > 30000 && Number(val) < 60000) {
+        if (typeof XLSX !== 'undefined' && XLSX.SSF && XLSX.SSF.parse_date_code) {
+          const dateObj = XLSX.SSF.parse_date_code(Number(val));
+          if (dateObj) {
+            const y = dateObj.y;
+            const m = String(dateObj.m).padStart(2, '0');
+            const d = String(dateObj.d).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+          }
+        }
+      }
+
+      // Parseador de objeto Date o texto parseable
+      const parsed = new Date(val);
+      if (!isNaN(parsed.getTime())) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      return sVal;
+    }
+
+    function parsearExcelBuffer(arrayBuffer) {
+      state.lastArrayBuffer = arrayBuffer;
+      const workbook = XLSX.read(arrayBuffer, { type: 'array', cellDates: true, dateNF: 'yyyy-mm-dd' });
+      const sheetName = workbook.SheetNames.find(s => s.toLowerCase() === 'maestros') || workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+
+      const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+      if (rawRows && rawRows.length > 0) {
+        state.excelHeaders = rawRows[0].map(h => String(h).trim()).filter(Boolean);
+        localStorage.setItem('excel_headers', JSON.stringify(state.excelHeaders));
+      }
+
+      const rawData = XLSX.utils.sheet_to_json(worksheet);
+
+      state.maestros = rawData.map((row, idx) => {
+        const m = { ...row };
+
+        m.dni = getFieldValue(row, ['DNI', 'dni', 'cedula', 'id']) || `DNI-${idx+1}`;
+        m.apellidos = getFieldValue(row, ['Apellidos', 'Apellido', 'apellidos', 'lastName']);
+        m.nombre = getFieldValue(row, ['Nombre', 'Nombres', 'nombre', 'firstName']);
+        m.correo = getFieldValue(row, ['Correo', 'Email', 'Correo Electrónico', 'correo']);
+        m.estacaCastilla = getFieldValue(row, ['Estaca/Distrito', 'Estaca / Distrito', 'Estaca Castilla', 'Estaca', 'estaca', 'distrito']);
+        m.barrioRama = getFieldValue(row, ['Barrio/Rama', 'Barrio / Rama', 'Barrio', 'Rama', 'Vichayal', 'Ciudad', 'ciudad']);
+        m.estado = getFieldValue(row, ['Estado', 'Estado Maestro', 'estado']) || 'Activo';
+        m.ciudad = m.barrioRama || getFieldValue(row, ['Ciudad', 'ciudad']);
+        m.montoMaximo = parseFloat(getFieldValue(row, ['Monto Máximo', 'Monto Maximo', 'MontoMaximo', 'Tope'])) || 0;
+        m.telefonoMovil = getFieldValue(row, ['Teléfono Móvil', 'Telefono Movil', 'Telefono', 'Celular']);
+
+        m.employeeId = m.dni;
+        m.lastName = m.apellidos;
+        m.firstName = m.nombre;
+        m.barrio = { estaca: { nombre: m.estacaCastilla } };
+
+        return m;
+      });
+
+      localStorage.setItem('maestros_data', JSON.stringify(state.maestros));
+      actualizarEstadoExcelBadge(true, state.maestros.length);
+      poblarFiltrosSelects();
+      filtrarMaestros();
+    }
+
+    function exportarExcelActualizado() {
+      if (!state.maestros || state.maestros.length === 0) {
+        Swal.fire('Atención', 'No hay datos maestros para exportar.', 'warning');
+        return;
+      }
+
+      const excelRows = state.maestros.map(m => {
+        const row = {};
+        state.excelHeaders.forEach(header => {
+          row[header] = m[header] !== undefined ? m[header] : (getFieldValue(m, [header]) || '');
+        });
+        return row;
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(excelRows, { header: state.excelHeaders });
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Maestros');
+
+      XLSX.writeFile(workbook, `maestros_actualizado_${new Date().toISOString().split('T')[0]}.xlsx`);
+    }
+
+    // ==========================================
+    // MÓDULO GESTIÓN DE MAESTROS (CRUD)
+    // ==========================================
+    function poblarFiltrosSelects() {
+      const estados = [...new Set(state.maestros.map(m => m.estado).filter(Boolean))];
+      const estacas = [...new Set(state.maestros.map(m => m.estacaCastilla).filter(Boolean))];
+
+      const selectEstado = document.getElementById('filterEstado');
+      const selectEstaca = document.getElementById('filterEstaca');
+
+      selectEstado.innerHTML = '<option value="">-- Todos los Estados --</option>' + estados.map(e => `<option value="${e}">${e}</option>`).join('');
+      selectEstaca.innerHTML = '<option value="">-- Todas las Estacas --</option>' + estacas.map(e => `<option value="${e}">${e}</option>`).join('');
+    }
+
+    function filtrarMaestros() {
+      const query = document.getElementById('searchMaestro').value.toLowerCase();
+      const estadoFilter = document.getElementById('filterEstado').value;
+      const estacaFilter = document.getElementById('filterEstaca').value;
+
+      state.filteredMaestros = state.maestros.filter(m => {
+        const matchesQuery = !query || 
+          (m.nombre && m.nombre.toLowerCase().includes(query)) || 
+          (m.apellidos && m.apellidos.toLowerCase().includes(query)) || 
+          (m.dni && m.dni.toLowerCase().includes(query)) ||
+          (m.correo && m.correo.toLowerCase().includes(query));
+        const matchesEstado = !estadoFilter || m.estado === estadoFilter;
+        const matchesEstaca = !estacaFilter || m.estacaCastilla === estacaFilter;
+
+        return matchesQuery && matchesEstado && matchesEstaca;
+      });
+
+      document.getElementById('statTotalMaestros').innerText = state.maestros.length;
+      const activosCount = state.maestros.filter(m => /^activo$/i.test(String(m.estado || '').trim())).length;
+      document.getElementById('statMaestrosActivos').innerText = activosCount;
+      document.getElementById('statEstacasCount').innerText = new Set(state.maestros.map(m => m.estacaCastilla).filter(Boolean)).size;
+      document.getElementById('statHeadersCount').innerText = state.excelHeaders.length;
+
+      renderMaestrosTable();
+    }
+
+    function limpiarFiltrosMaestros() {
+      document.getElementById('searchMaestro').value = '';
+      document.getElementById('filterEstado').value = '';
+      document.getElementById('filterEstaca').value = '';
+      filtrarMaestros();
+    }
+
+    function renderMaestrosTable() {
+      const tbody = document.getElementById('maestrosTableBody');
+      const cardsContainer = document.getElementById('maestrosCardsContainer');
+      const total = state.filteredMaestros.length;
+
+      const pageSize = state.paginationPageSize;
+      const totalPages = Math.ceil(total / pageSize) || 1;
+      if (state.paginationPage > totalPages) state.paginationPage = totalPages;
+      const startIdx = (state.paginationPage - 1) * pageSize;
+      const paginatedItems = state.filteredMaestros.slice(startIdx, startIdx + pageSize);
+
+      document.getElementById('maestrosTableInfo').innerText = `Mostrando ${paginatedItems.length} de ${total} maestros`;
+
+      if (paginatedItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted"><i class="bi bi-file-earmark-excel fs-3 text-secondary d-block mb-2"></i>No hay maestros cargados. Ingrese una URL/Ruta arriba y haga clic en "Cargar" o use "Subir Archivo Local (.xlsx)".</td></tr>`;
+        cardsContainer.innerHTML = `<div class="col-12 text-center text-muted py-4">No hay maestros cargados en la aplicación.</div>`;
+        return;
+      }
+
+      tbody.innerHTML = paginatedItems.map((m) => {
+        const globalIndex = state.maestros.indexOf(m);
+        const initials = `${(m.nombre[0]||'').toUpperCase()}${(m.apellidos[0]||'').toUpperCase()}`;
+        const isActivo = /^activo$/i.test(String(m.estado || '').trim());
+        const estadoTexto = isActivo ? 'Activo' : (m.estado || 'Inactivo');
+        const badgeClass = isActivo ? 'badge-soft-success' : 'badge-soft-warning';
+
+        return `
+          <tr>
+            <td>
+              <div class="d-flex align-items-center">
+                <div class="avatar-circle me-2">${initials}</div>
+                <div>
+                  <div class="fw-bold text-dark">${m.apellidos || ''}, ${m.nombre || ''}</div>
+                  <span class="badge bg-light text-secondary border">DNI: ${m.dni}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="small"><i class="bi bi-envelope"></i> ${m.correo || 'N/A'}</div>
+              <div class="small text-muted"><i class="bi bi-telephone"></i> ${m.telefonoMovil || 'N/A'}</div>
+            </td>
+            <td><span class="badge bg-info bg-opacity-10 text-info border border-info-subtle">${m.estacaCastilla || 'Sin Estaca'}</span></td>
+            <td>${m.barrioRama || m.ciudad || ''}</td>
+            <td class="fw-semibold text-success">S/. ${(m.montoMaximo || 0).toFixed(2)}</td>
+            <td><span class="badge ${badgeClass}">${estadoTexto}</span></td>
+            <td class="text-center">
+              <button class="btn btn-outline-primary btn-sm me-1" onclick="editarMaestro(${globalIndex})" title="Editar Maestro"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-outline-danger btn-sm" onclick="eliminarMaestro(${globalIndex})" title="Eliminar Maestro"><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      cardsContainer.innerHTML = paginatedItems.map((m) => {
+        const globalIndex = state.maestros.indexOf(m);
+        const isActivo = /^activo$/i.test(String(m.estado || '').trim());
+        const estadoTexto = isActivo ? 'Activo' : (m.estado || 'Inactivo');
+        const badgeClass = isActivo ? 'badge-soft-success' : 'badge-soft-warning';
+
+        return `
+          <div class="col-12">
+            <div class="card maestro-card p-3 shadow-sm">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <h6 class="fw-bold mb-0 text-primary">${m.apellidos}, ${m.nombre}</h6>
+                  <span class="small text-muted">DNI: ${m.dni}</span>
+                </div>
+                <span class="badge ${badgeClass}">${estadoTexto}</span>
+              </div>
+              <div class="small text-muted mb-2">
+                <div><i class="bi bi-geo-alt"></i> ${m.estacaCastilla || 'Estaca no especificada'}</div>
+                <div><i class="bi bi-house-door"></i> ${m.barrioRama || m.ciudad || 'Sin Barrio/Rama'}</div>
+                <div><i class="bi bi-envelope"></i> ${m.correo || 'Sin correo'}</div>
+                <div><i class="bi bi-telephone"></i> ${m.telefonoMovil || 'Sin teléfono'}</div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                <span class="fw-bold text-success">Monto Máx: S/. ${(m.montoMaximo || 0).toFixed(2)}</span>
+                <div>
+                  <button class="btn btn-sm btn-outline-primary me-1" onclick="editarMaestro(${globalIndex})"><i class="bi bi-pencil"></i> Editar</button>
+                  <button class="btn btn-sm btn-outline-danger" onclick="eliminarMaestro(${globalIndex})"><i class="bi bi-trash"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderPaginacion(totalPages);
+    }
+
+    function renderPaginacion(totalPages) {
+      const navUl = document.getElementById('maestrosPagination');
+      let html = '';
+
+      html += `<li class="page-item ${state.paginationPage === 1 ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="cambiarPagina(${state.paginationPage - 1})">&laquo;</a>
+      </li>`;
+
+      for (let i = 1; i <= totalPages; i++) {
+        html += `<li class="page-item ${i === state.paginationPage ? 'active' : ''}">
+          <a class="page-link" href="#" onclick="cambiarPagina(${i})">${i}</a>
+        </li>`;
+      }
+
+      html += `<li class="page-item ${state.paginationPage === totalPages ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="cambiarPagina(${state.paginationPage + 1})">&raquo;</a>
+      </li>`;
+
+      navUl.innerHTML = html;
+    }
+
+    function cambiarPagina(p) {
+      state.paginationPage = p;
+      renderMaestrosTable();
+    }
+
+    function renderDynamicMaestroForm(maestroObj = {}) {
+      const container = document.getElementById('dynamicMaestroFieldsContainer');
+      let headersToUse = (state.excelHeaders && state.excelHeaders.length > 0) 
+        ? state.excelHeaders 
+        : Object.keys(maestroObj).filter(k => !['employeeId', 'lastName', 'firstName', 'barrio', 'dni', 'apellidos', 'nombre', 'correo', 'estacaCastilla', 'barrioRama', 'estado', 'ciudad', 'montoMaximo', 'telefonoMovil'].includes(k));
+
+      if (!headersToUse || headersToUse.length === 0) {
+        headersToUse = ['DNI', 'Apellidos', 'Nombre', 'Correo', 'Estaca/Distrito', 'Barrio/Rama', 'Estado', 'Monto Máximo', 'Teléfono Móvil'];
+      }
+
+      container.innerHTML = headersToUse.map(header => {
+        let val = maestroObj[header] !== undefined ? maestroObj[header] : (getFieldValue(maestroObj, [header]) || '');
+        const fieldId = `dyn_field_${header.replace(/[^a-zA-Z0-9]/g, '_')}`;
+
+        if (/^estado$/i.test(header.trim())) {
+          const isActivo = !val || /^activo$/i.test(String(val).trim());
+          return `
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-dark">${header}</label>
+              <select id="${fieldId}" data-header="${header}" class="form-select form-select-sm dyn-maestro-input">
+                <option value="Activo" ${isActivo ? 'selected' : ''}>Activo</option>
+                <option value="Inactivo" ${!isActivo ? 'selected' : ''}>Inactivo</option>
+              </select>
+            </div>
+          `;
+        }
+
+        let inputType = 'text';
+        if (/monto|tope/i.test(header)) inputType = 'number';
+        if (/fecha/i.test(header)) {
+          inputType = 'date';
+          val = formatDateForInput(val);
+        }
+        if (/correo|email/i.test(header)) inputType = 'email';
+
+        return `
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-dark">${header}</label>
+            <input type="${inputType}" step="any" id="${fieldId}" data-header="${header}" class="form-control form-control-sm dyn-maestro-input" value="${val}">
+          </div>
+        `;
+      }).join('');
+    }
+
+    function refrescarDataMaestros() {
+      const input = document.getElementById('excelFileInput');
+      if (input) {
+        input.click();
+      } else {
+        Swal.fire('Atención', 'Seleccione el archivo Excel actualizado.', 'info');
+      }
+    }
+
+    function abrirModalMaestro() {
+      state.editingMaestroIndex = null;
+      document.getElementById('modalMaestroTitle').innerText = 'Registrar Nuevo Maestro';
+      renderDynamicMaestroForm();
+      const modal = new bootstrap.Modal(document.getElementById('modalMaestro'));
+      modal.show();
+    }
+
+    function editarMaestro(index) {
+      state.editingMaestroIndex = index;
+      const m = state.maestros[index];
+
+      document.getElementById('modalMaestroTitle').innerText = 'Editar Maestro';
+      renderDynamicMaestroForm(m);
+      const modal = new bootstrap.Modal(document.getElementById('modalMaestro'));
+      modal.show();
+    }
+
+    function guardarMaestro() {
+      const inputs = document.querySelectorAll('.dyn-maestro-input');
+      if (inputs.length === 0) {
+        Swal.fire('Atención', 'No hay campos para guardar.', 'warning');
+        return;
+      }
+
+      const maestroObj = state.editingMaestroIndex !== null ? { ...state.maestros[state.editingMaestroIndex] } : {};
+
+      inputs.forEach(input => {
+        const header = input.getAttribute('data-header');
+        maestroObj[header] = input.value.trim();
+      });
+
+      maestroObj.dni = getFieldValue(maestroObj, ['DNI', 'dni', 'cedula']) || maestroObj.dni || 'DNI-NUEVO';
+      maestroObj.apellidos = getFieldValue(maestroObj, ['Apellidos', 'Apellido', 'apellidos']) || maestroObj.apellidos || '';
+      maestroObj.nombre = getFieldValue(maestroObj, ['Nombre', 'Nombres', 'nombre']) || maestroObj.nombre || '';
+      maestroObj.correo = getFieldValue(maestroObj, ['Correo', 'Email', 'correo']) || maestroObj.correo || '';
+      maestroObj.estacaCastilla = getFieldValue(maestroObj, ['Estaca/Distrito', 'Estaca / Distrito', 'Estaca Castilla', 'Estaca', 'estaca', 'distrito']) || maestroObj.estacaCastilla || '';
+      maestroObj.barrioRama = getFieldValue(maestroObj, ['Barrio/Rama', 'Barrio / Rama', 'Barrio', 'Rama', 'Vichayal', 'Ciudad', 'ciudad']) || maestroObj.barrioRama || '';
+      maestroObj.estado = getFieldValue(maestroObj, ['Estado', 'estado']) || maestroObj.estado || 'Activo';
+      maestroObj.ciudad = maestroObj.barrioRama || getFieldValue(maestroObj, ['Ciudad', 'ciudad']) || '';
+      maestroObj.montoMaximo = parseFloat(getFieldValue(maestroObj, ['Monto Máximo', 'Monto Maximo', 'Tope'])) || 0;
+      maestroObj.telefonoMovil = getFieldValue(maestroObj, ['Teléfono Móvil', 'Telefono Movil', 'Celular']) || '';
+
+      maestroObj.employeeId = maestroObj.dni;
+      maestroObj.lastName = maestroObj.apellidos;
+      maestroObj.firstName = maestroObj.nombre;
+      maestroObj.barrio = { estaca: { nombre: maestroObj.estacaCastilla } };
+
+      if (state.editingMaestroIndex !== null) {
+        state.maestros[state.editingMaestroIndex] = maestroObj;
+      } else {
+        state.maestros.push(maestroObj);
+      }
+
+      localStorage.setItem('maestros_data', JSON.stringify(state.maestros));
+      
+      const modalEl = document.getElementById('modalMaestro');
+      const modalInstance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+      modalInstance.hide();
+
+      poblarFiltrosSelects();
+      filtrarMaestros();
+
+      Swal.fire('Éxito', 'Maestro guardado correctamente.', 'success');
+    }
+
+    function eliminarMaestro(index) {
+      const m = state.maestros[index];
+      Swal.fire({
+        title: '¿Eliminar maestro?',
+        text: `¿Está seguro de eliminar a ${m.apellidos || m.nombre}?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          state.maestros.splice(index, 1);
+          localStorage.setItem('maestros_data', JSON.stringify(state.maestros));
+          poblarFiltrosSelects();
+          filtrarMaestros();
+          Swal.fire('Eliminado', 'El maestro ha sido eliminado.', 'success');
+        }
+      });
+    }
+
+    // ==========================================
+    // MÓDULO PLANILLAS GENERADAS
+    // ==========================================
+    function deduplicarAnios() {
+      if (!Array.isArray(state.anios)) state.anios = [{ id: 1, anio: 2026, planillas: [] }];
+      const map = new Map();
+      state.anios.forEach(a => {
+        if (a && a.anio && !map.has(a.anio)) {
+          map.set(a.anio, JSON.parse(JSON.stringify(a)));
+        } else if (a && a.anio && map.has(a.anio)) {
+          const existing = map.get(a.anio);
+          if (a.planillas && a.planillas.length > 0) {
+            existing.planillas = [...(existing.planillas || []), ...a.planillas];
+          }
+        }
+      });
+      state.anios = Array.from(map.values());
+      localStorage.setItem('anios_data', JSON.stringify(state.anios));
+    }
+
+    function actualizarDropdownAnios() {
+      deduplicarAnios();
+      const select = document.getElementById('selectAnio');
+      if (!select) return;
+      if (!state.anios || state.anios.length === 0) {
+        state.anios = [{ id: 1, anio: 2026, planillas: [] }];
+      }
+
+      select.innerHTML = state.anios.map(a => `<option value="${a.id}">${a.anio}</option>`).join('');
+
+      const targetAnioObj = state.anios.find(a => Number(a.id) === Number(state.selectedAnioId)) || state.anios[0];
+      state.selectedAnioId = targetAnioObj.id;
+      select.value = String(targetAnioObj.id);
+
+      cargarPlanillasPorAnio();
+    }
+
+    function cargarPlanillasPorAnio() {
+      const select = document.getElementById('selectAnio');
+      if (select && select.value) {
+        state.selectedAnioId = parseInt(select.value);
+      }
+      const anioObj = state.anios.find(a => Number(a.id) === Number(state.selectedAnioId)) || state.anios[0];
+      const planillas = anioObj ? (anioObj.planillas || []) : [];
+
+      const tbody = document.getElementById('planillasTableBody');
+      if (!tbody) return;
+
+      if (planillas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted"><i class="bi bi-folder-x fs-3 text-secondary d-block mb-2"></i>No hay planillas generadas en este año.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = planillas.map(p => `
+        <tr>
+          <td class="fw-bold text-primary">${p.codPlanilla}</td>
+          <td>${p.fecCrea ? new Date(p.fecCrea + 'T00:00:00').toLocaleDateString() : '-'}</td>
+          <td><span class="badge bg-secondary">${p.detalles ? p.detalles.length : 0}</span></td>
+          <td class="fw-bold text-success">S/. ${(p.montoTotal || 0).toFixed(2)}</td>
+          <td><span class="badge bg-success">${p.estado || 'PROCESADO'}</span></td>
+          <td><span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle fw-semibold fs-6 px-3 py-1">${p.mesPlanilla || 'Enero'}</span></td>
+          <td class="text-center">
+            <button class="btn btn-outline-primary btn-sm" onclick="editarPlanilla('${p.codPlanilla}')"><i class="bi bi-pencil-square"></i> Editar / Ver</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function abrirModalNuevoAnio() {
+      const modal = new bootstrap.Modal(document.getElementById('modalNuevoAnio'));
+      modal.show();
+    }
+
+    function guardarNuevoAnio() {
+      const anioVal = parseInt(document.getElementById('inputNuevoAnio').value);
+      if (!anioVal) return;
+
+      deduplicarAnios();
+      const existe = state.anios.some(a => a.anio === anioVal);
+      if (existe) {
+        Swal.fire('Atención', `El año ${anioVal} ya existe registrado.`, 'warning');
+        bootstrap.Modal.getInstance(document.getElementById('modalNuevoAnio')).hide();
+        return;
+      }
+
+      const newId = state.anios.length > 0 ? Math.max(...state.anios.map(a => a.id)) + 1 : 1;
+      state.anios.push({ id: newId, anio: anioVal, planillas: [] });
+      localStorage.setItem('anios_data', JSON.stringify(state.anios));
+
+      actualizarDropdownAnios();
+      bootstrap.Modal.getInstance(document.getElementById('modalNuevoAnio')).hide();
+      Swal.fire('Éxito', `Año ${anioVal} creado correctamente.`, 'success');
+    }
+
+    function subirZipPlanilla(e, codPlanilla) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const anioObj = state.anios.find(a => a.id === state.selectedAnioId);
+      if (anioObj) {
+        const p = anioObj.planillas.find(x => x.codPlanilla === codPlanilla);
+        if (p) {
+          p.archivoUrl = URL.createObjectURL(file);
+          localStorage.setItem('anios_data', JSON.stringify(state.anios));
+          cargarPlanillasPorAnio();
+          Swal.fire('Éxito', 'Comprobantes ZIP asociados correctamente.', 'success');
+        }
+      }
+    }
+
+    // ==========================================
+    // MÓDULO FORMULARIO / DETALLE DE PLANILLA
+    // ==========================================
+    function obtenerSiguienteCodigoPlanilla() {
+      let maxNum = 0;
+      state.anios.forEach(a => {
+        a.planillas.forEach(p => {
+          if (p.codPlanilla && p.codPlanilla.startsWith('IP')) {
+            const num = parseInt(p.codPlanilla.substring(2));
+            if (!isNaN(num) && num > maxNum) maxNum = num;
+          }
+        });
+      });
+      const nextNum = maxNum + 1;
+      return 'IP' + String(nextNum).padStart(8, '0');
+    }
+
+    function existeCodigoPlanillaEnSistema(cod, ignorarCodigo = null) {
+      if (!cod) return false;
+      const targetCod = String(cod).trim().toLowerCase();
+      const ignoreCod = ignorarCodigo ? String(ignorarCodigo).trim().toLowerCase() : null;
+
+      for (const a of state.anios) {
+        if (Array.isArray(a.planillas)) {
+          const existe = a.planillas.some(p => {
+            const pCod = String(p.codPlanilla || '').trim().toLowerCase();
+            return pCod === targetCod && pCod !== ignoreCod;
+          });
+          if (existe) return true;
+        }
+      }
+      return false;
+    }
+
+    function syncCurrentPlanillaForm() {
+      if (!state.currentPlanilla) return;
+      const codEl = document.getElementById('pfCodPlanilla');
+      const fecEl = document.getElementById('pfFecCrea');
+      const mesEl = document.getElementById('pfMesPlanilla');
+      const notasEl = document.getElementById('pfNotas');
+
+      if (codEl && codEl.value) state.currentPlanilla.codPlanilla = codEl.value.trim();
+      if (fecEl && fecEl.value) state.currentPlanilla.fecCrea = fecEl.value;
+      if (mesEl && mesEl.value) state.currentPlanilla.mesPlanilla = mesEl.value;
+      if (notasEl) state.currentPlanilla.notas = notasEl.value.trim();
+      state.currentPlanilla.cuentaCargo = state.config.cuentaVoluntarios || '';
+
+      const detalles = state.currentPlanilla.detalles || [];
+      state.currentPlanilla.cantMaestros = detalles.length;
+      state.currentPlanilla.montoTotal = detalles.reduce((sum, d) => sum + (parseFloat(d.monto) || 0), 0);
+
+      if (state.isEditingPlanilla && state.originalCodPlanilla) {
+        let anioObj = state.anios.find(a => Number(a.id) === Number(state.selectedAnioId));
+        if (!anioObj && state.anios.length > 0) anioObj = state.anios[0];
+        if (anioObj && Array.isArray(anioObj.planillas)) {
+          const idx = anioObj.planillas.findIndex(x => x.codPlanilla === state.originalCodPlanilla);
+          if (idx >= 0) {
+            anioObj.planillas[idx] = JSON.parse(JSON.stringify(state.currentPlanilla));
+            localStorage.setItem('anios_data', JSON.stringify(state.anios));
+          }
+        }
+      }
+    }
+
+    function crearNuevaPlanilla() {
+      const currentMonthIndex = new Date().getMonth();
+      state.isEditingPlanilla = false;
+      state.originalCodPlanilla = null;
+
+      state.currentPlanilla = {
+        codPlanilla: obtenerSiguienteCodigoPlanilla(),
+        fecCrea: new Date().toISOString().split('T')[0],
+        cuentaCargo: state.config.cuentaVoluntarios || '',
+        mesPlanilla: MESES_ANIO[currentMonthIndex],
+        notas: '',
+        detalles: []
+      };
+
+      document.getElementById('btnEliminarPlanilla').disabled = true;
+      renderDetallePlanilla();
+      showSection('planilla-form');
+    }
+
+    function editarPlanilla(codPlanilla) {
+      let found = null;
+      state.anios.forEach(a => {
+        if (Array.isArray(a.planillas)) {
+          const p = a.planillas.find(x => x.codPlanilla === codPlanilla);
+          if (p) found = p;
+        }
+      });
+
+      if (found) {
+        state.isEditingPlanilla = true;
+        state.originalCodPlanilla = codPlanilla;
+        state.currentPlanilla = JSON.parse(JSON.stringify(found));
+
+        document.getElementById('btnEliminarPlanilla').disabled = false;
+        renderDetallePlanilla();
+        showSection('planilla-form');
+      }
+    }
+
+    function renderDetallePlanilla() {
+      const p = state.currentPlanilla;
+
+      document.getElementById('pfCodPlanilla').value = p.codPlanilla || '';
+      document.getElementById('pfFecCrea').value = p.fecCrea || new Date().toISOString().split('T')[0];
+      document.getElementById('pfCuentaCargo').value = state.config.cuentaVoluntarios || p.cuentaCargo || '';
+      document.getElementById('pfMesPlanilla').value = p.mesPlanilla || MESES_ANIO[new Date().getMonth()];
+      document.getElementById('pfNotas').value = p.notas || '';
+
+      const detalles = p.detalles || [];
+      const totalMaestros = detalles.length;
+      const montoTotal = detalles.reduce((sum, d) => sum + (parseFloat(d.monto) || 0), 0);
+
+      document.getElementById('pfTotalMaestros').value = totalMaestros;
+      document.getElementById('pfMontoTotal').value = `S/. ${montoTotal.toFixed(2)}`;
+
+      const tbody = document.getElementById('pfDetallesBody');
+      if (detalles.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">No hay registros de maestros en esta planilla. Usa el botón "+ Agregar Registro".</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = detalles.map((d, idx) => `
+        <tr>
+          <td>${d.maestro ? (d.maestro.apellidos || d.maestro.lastName || '') : ''}</td>
+          <td>${d.maestro ? (d.maestro.nombre || d.maestro.firstName || '') : ''}</td>
+          <td><span class="badge bg-light text-dark border">${d.maestro ? (d.maestro.dni || '') : ''}</span></td>
+          <td>S/. ${(d.maestro && d.maestro.montoMaximo ? d.maestro.montoMaximo : 0).toFixed(2)}</td>
+          <td class="fw-bold text-success">S/. ${(parseFloat(d.monto) || 0).toFixed(2)}</td>
+          <td>${d.observacion || '-'}</td>
+          <td>
+            <button class="btn btn-link text-primary p-0 me-2" onclick="editarRegistroPlanilla(${idx})">Editar</button>
+            <button class="btn btn-link text-danger p-0" onclick="eliminarRegistroPlanilla(${idx})">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function guardarPlanillaActual() {
+      const newCod = document.getElementById('pfCodPlanilla').value.trim();
+      if (!newCod) {
+        Swal.fire('Atención', 'El código de planilla es obligatorio.', 'warning');
+        return;
+      }
+
+      const ignorarCod = state.isEditingPlanilla ? state.originalCodPlanilla : null;
+      if (existeCodigoPlanillaEnSistema(newCod, ignorarCod)) {
+        Swal.fire('Código Duplicado', `El código de planilla "${newCod}" ya existe en el sistema. Por favor ingrese un código diferente.`, 'error');
+        return;
+      }
+
+      state.currentPlanilla.codPlanilla = newCod;
+      state.currentPlanilla.fecCrea = document.getElementById('pfFecCrea').value;
+      state.currentPlanilla.cuentaCargo = state.config.cuentaVoluntarios || '';
+      state.currentPlanilla.mesPlanilla = document.getElementById('pfMesPlanilla').value;
+      state.currentPlanilla.notas = document.getElementById('pfNotas').value.trim();
+
+      const detalles = state.currentPlanilla.detalles || [];
+      state.currentPlanilla.cantMaestros = detalles.length;
+      state.currentPlanilla.montoTotal = detalles.reduce((sum, d) => sum + (parseFloat(d.monto) || 0), 0);
+
+      let anioObj = state.anios.find(a => Number(a.id) === Number(state.selectedAnioId));
+      if (!anioObj && state.anios.length > 0) {
+        anioObj = state.anios[0];
+        state.selectedAnioId = anioObj.id;
+      }
+
+      if (anioObj) {
+        if (!Array.isArray(anioObj.planillas)) anioObj.planillas = [];
+
+        if (state.isEditingPlanilla && state.originalCodPlanilla) {
+          const idx = anioObj.planillas.findIndex(x => x.codPlanilla === state.originalCodPlanilla);
+          if (idx >= 0) {
+            anioObj.planillas[idx] = JSON.parse(JSON.stringify(state.currentPlanilla));
+          } else {
+            anioObj.planillas.push(JSON.parse(JSON.stringify(state.currentPlanilla)));
+          }
+        } else {
+          anioObj.planillas.push(JSON.parse(JSON.stringify(state.currentPlanilla)));
+        }
+
+        state.isEditingPlanilla = true;
+        state.originalCodPlanilla = newCod;
+
+        localStorage.setItem('anios_data', JSON.stringify(state.anios));
+        document.getElementById('btnEliminarPlanilla').disabled = false;
+        
+        cargarPlanillasPorAnio();
+
+        Swal.fire({
+          title: 'Planilla Guardada',
+          text: `La planilla ${newCod} ha sido guardada exitosamente.`,
+          icon: 'success',
+          showCloseButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Ver Planillas Generadas',
+          cancelButtonText: 'Permanecer aquí',
+          confirmButtonColor: '#0d6efd',
+          cancelButtonColor: '#6c757d'
+        }).then((res) => {
+          if (res.isConfirmed) {
+            showSection('planillas');
+          }
+        });
+      }
+    }
+
+    function eliminarPlanillaActual() {
+      const cod = state.currentPlanilla.codPlanilla;
+      Swal.fire({
+        title: '¿Eliminar planilla?',
+        text: `¿Desea eliminar la planilla ${cod}?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        confirmButtonText: 'Sí, eliminar'
+      }).then((res) => {
+        if (res.isConfirmed) {
+          const anioObj = state.anios.find(a => a.id === state.selectedAnioId);
+          if (anioObj) {
+            anioObj.planillas = anioObj.planillas.filter(x => x.codPlanilla !== cod);
+            localStorage.setItem('anios_data', JSON.stringify(state.anios));
+            Swal.fire('Eliminada', 'La planilla ha sido eliminada.', 'success');
+            showSection('planillas');
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // MODAL REGISTRO PLANILLA & VALIDACIONES
+    // ==========================================
+    function abrirModalRegistroPlanilla() {
+      state.editingDetailIndex = null;
+      document.getElementById('rpmSelectMaestro').value = '';
+      document.getElementById('rpmEstaca').value = '';
+      document.getElementById('rpmApellidos').value = '';
+      document.getElementById('rpmNombres').value = '';
+      document.getElementById('rpmDNI').value = '';
+      document.getElementById('rpmMontoMaximo').value = '';
+      document.getElementById('rpmMonto').value = '';
+      document.getElementById('rpmObservacion').value = '';
+      document.getElementById('rpmIsTwoMonths').checked = false;
+
+      const maestrosActivos = state.maestros.filter(m => /^activo$/i.test(String(m.estado || '').trim()));
+
+      const select = document.getElementById('rpmSelectMaestro');
+      select.innerHTML = '<option value="">-- Buscar y seleccionar maestro --</option>' +
+        maestrosActivos.map(m => `<option value="${m.dni}">${m.apellidos || m.nombre}, ${m.nombre || ''} - ${m.dni}</option>`).join('');
+
+      const modal = new bootstrap.Modal(document.getElementById('modalRegistroPlanilla'));
+      modal.show();
+    }
+
+    function onSelectMaestroPlanilla(dni) {
+      if (!dni) return;
+      const m = state.maestros.find(x => x.dni === dni);
+      if (m) {
+        document.getElementById('rpmEstaca').value = m.estacaCastilla || (m.barrio ? m.barrio.estaca.nombre : '');
+        document.getElementById('rpmApellidos').value = m.apellidos || m.lastName || '';
+        document.getElementById('rpmNombres').value = m.nombre || m.firstName || '';
+        document.getElementById('rpmDNI').value = m.dni;
+        document.getElementById('rpmMontoMaximo').value = `S/. ${(m.montoMaximo || 0).toFixed(2)}`;
+      }
+    }
+
+    function editarRegistroPlanilla(idx) {
+      state.editingDetailIndex = idx;
+      const det = state.currentPlanilla.detalles[idx];
+
+      const maestrosActivos = state.maestros.filter(m => /^activo$/i.test(String(m.estado || '').trim()) || (det && det.maestro && m.dni === det.maestro.dni));
+
+      const select = document.getElementById('rpmSelectMaestro');
+      select.innerHTML = '<option value="">-- Buscar y seleccionar maestro --</option>' +
+        maestrosActivos.map(m => `<option value="${m.dni}">${m.apellidos || m.nombre}, ${m.nombre || ''} - ${m.dni}</option>`).join('');
+      select.value = det.maestro.dni;
+
+      onSelectMaestroPlanilla(det.maestro.dni);
+
+      document.getElementById('rpmMonto').value = det.monto;
+      document.getElementById('rpmObservacion').value = det.observacion || '';
+      document.getElementById('rpmIsTwoMonths').checked = false;
+
+      const modal = new bootstrap.Modal(document.getElementById('modalRegistroPlanilla'));
+      modal.show();
+    }
+
+    function eliminarRegistroPlanilla(idx) {
+      state.currentPlanilla.detalles.splice(idx, 1);
+      renderDetallePlanilla();
+    }
+
+    function guardarRegistroEnPlanilla() {
+      const dni = document.getElementById('rpmSelectMaestro').value;
+      const monto = parseFloat(document.getElementById('rpmMonto').value);
+      const isTwoMonths = document.getElementById('rpmIsTwoMonths').checked;
+      const observacion = document.getElementById('rpmObservacion').value.trim();
+
+      if (!dni) {
+        Swal.fire('Atención', 'Por favor seleccione un maestro.', 'warning');
+        return;
+      }
+      if (isNaN(monto) || monto <= 0) {
+        Swal.fire('Atención', 'Ingrese un monto válido mayor a 0.', 'warning');
+        return;
+      }
+
+      const maestro = state.maestros.find(m => m.dni === dni);
+      if (maestro && maestro.montoMaximo !== null && maestro.montoMaximo !== undefined) {
+        const allowedLimit = isTwoMonths ? maestro.montoMaximo * 2 : maestro.montoMaximo;
+        if (monto > allowedLimit) {
+          if (isTwoMonths) {
+            Swal.fire('Atención', 'El monto es mayor a lo permitido por 2 meses dado que su monto máximo es menor.', 'warning');
+          } else {
+            Swal.fire('Atención', `El monto no puede ser mayor al Monto Máximo (S/. ${maestro.montoMaximo.toFixed(2)}).`, 'warning');
+          }
+          return;
+        }
+      }
+
+      const nuevoDetalle = {
+        maestro: maestro,
+        monto: monto,
+        observacion: observacion
+      };
+
+      if (state.editingDetailIndex !== null) {
+        state.currentPlanilla.detalles[state.editingDetailIndex] = nuevoDetalle;
+        state.editingDetailIndex = null;
+        finishGuardarRegistroPlanilla();
+      } else {
+        const existe = state.currentPlanilla.detalles.find(d => d.maestro.dni === dni);
+        if (existe) {
+          Swal.fire({
+            title: 'Maestro ya agregado',
+            text: 'Este maestro ya está en la planilla. ¿Desea reemplazar su monto?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, reemplazar',
+            cancelButtonText: 'Cancelar'
+          }).then((res) => {
+            if (res.isConfirmed) {
+              state.currentPlanilla.detalles = state.currentPlanilla.detalles.map(d => d.maestro.dni === dni ? nuevoDetalle : d);
+              finishGuardarRegistroPlanilla();
+            }
+          });
+        } else {
+          state.currentPlanilla.detalles.push(nuevoDetalle);
+          finishGuardarRegistroPlanilla();
+        }
+      }
+    }
+
+    function finishGuardarRegistroPlanilla() {
+      bootstrap.Modal.getInstance(document.getElementById('modalRegistroPlanilla')).hide();
+      renderDetallePlanilla();
+      syncCurrentPlanillaForm();
+    }
+
+    // ==========================================
+    // EXPORTACIÓN A FORMATO EXCEL BCP (.XLS)
+    // ==========================================
+    function exportarFormatoBCP() {
+      const p = state.currentPlanilla;
+      if (!p || !p.detalles || p.detalles.length === 0) {
+        Swal.fire('Atención', 'No hay registros en la planilla para exportar.', 'warning');
+        return;
+      }
+
+      const detalles = p.detalles;
+      const cantAbonos = String(detalles.length).padStart(6, '0');
+      
+      let fechaProc = '20260731';
+      if (p.fecCrea) {
+        fechaProc = p.fecCrea.replace(/-/g, '');
+      }
+
+      const cuentaCargo = (state.config.cuentaVoluntarios || p.cuentaCargo || '1941128883057').replace(/\s+/g, '');
+      const montoTotalStr = detalles.reduce((sum, d) => sum + (parseFloat(d.monto) || 0), 0).toFixed(2);
+
+      const rows = [
+        ['DATOS GENERALES'],
+        ['Código de Cliente', 'Tipo de Planilla'],
+        ['000000', 'PROV'],
+        [],
+        ['DATOS DEL CARGO'],
+        ['Tipo de Registro', 'Cantidad de abonos de la planilla', 'Fecha de proceso', 'Tipo de Cuenta de cargo', 'Cuenta de cargo', 'Monto total de la planilla', 'Referencia de la planilla'],
+        ['C', cantAbonos, fechaProc, 'C', cuentaCargo, montoTotalStr, 'Referencia PaP'],
+        [],
+        ['DATOS DEL ABONO\nA CUENTA'],
+        [
+          'Tipo de Registro',
+          'Tipo de Cuenta de Abono',
+          'Cuenta de Abono',
+          'Tipo de Documento de Identidad',
+          'Número de Documento de Identidad',
+          'Correlativo de Documento de Identidad',
+          'Nombre del proveedor',
+          'Tipo de Moneda de Abono',
+          'Monto del Abono',
+          'Validación IDC del proveedor vs Cuenta',
+          'Cantidad Documentos\nrelacionados al Abono',
+          'Tipo de Documento a pagar',
+          'Nro. del Documento',
+          'Moneda Documento',
+          'Monto del Documento'
+        ]
+      ];
+
+      detalles.forEach(d => {
+        const m = d.maestro || {};
+        const cuentaAbono = (getFieldValue(m, ['Número de Cuenta', 'Numero de Cuenta', 'Cuenta de Abono', 'Cuenta', 'N° Cuenta', 'NCuenta', 'Nro Cuenta', 'Nro. de Cuenta']) || m.cuenta || '').replace(/\s+/g, '');
+        const dni = (m.dni || '').trim().padEnd(12, ' ');
+        
+        let nombreProveedor = '';
+        if (m.nombre && m.apellidos) {
+          nombreProveedor = `${m.nombre} ${m.apellidos}`;
+        } else if (m.apellidos && m.nombre) {
+          nombreProveedor = `${m.apellidos} ${m.nombre}`;
+        } else {
+          nombreProveedor = (m.apellidos || m.nombre || m.lastName || m.firstName || '').trim();
+        }
+
+        const montoAbono = (parseFloat(d.monto) || 0).toFixed(2);
+
+        rows.push([
+          'A',
+          'A',
+          cuentaAbono,
+          '1',
+          dni,
+          '   ',
+          nombreProveedor,
+          'S',
+          montoAbono,
+          'S',
+          '0000'
+        ]);
+      });
+
+      const ws = {};
+      const range = { s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: 14 } };
+
+      rows.forEach((row, r) => {
+        row.forEach((val, c) => {
+          if (val !== undefined && val !== null) {
+            const cellAddress = XLSX.utils.encode_cell({ r: r, c: c });
+            ws[cellAddress] = {
+              v: String(val),
+              t: 's' // Formato celda tipo Texto estricto
+            };
+          }
+        });
+      });
+
+      ws['!ref'] = XLSX.utils.encode_range(range);
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Archivo Excel Proveedores Input');
+
+      XLSX.writeFile(wb, `Planilla_BCP_${p.codPlanilla || 'IP00000001'}.xls`);
+    }
+
+    // ==========================================
+    // EXPORTACIÓN A PDF ROBUSTA CON JSPDF & AUTOTABLE
+    // ==========================================
+    function exportarPlanillaPDF() {
+      try {
+        const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+        if (!jsPDFConstructor) {
+          Swal.fire('Error', 'No se pudo cargar la librería jsPDF.', 'error');
+          return;
+        }
+
+        const doc = new jsPDFConstructor();
+        const p = state.currentPlanilla;
+        const cfg = state.config;
+
+        const detalles = p.detalles || [];
+        const montoTotal = detalles.reduce((sum, d) => sum + (parseFloat(d.monto) || 0), 0);
+
+        // Header gris
+        doc.setFillColor(210, 210, 210);
+        doc.rect(14, 15, 182, 22, 'F');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.setTextColor(0, 0, 0);
+        doc.text("Planilla de Reembolso de Movilidad", 105, 22, { align: "center" });
+
+        doc.setFontSize(11);
+        doc.text(p.codPlanilla || 'IP00000001', 105, 28, { align: "center" });
+
+        doc.setFontSize(9);
+        const pdfSubtext = `Reembolso ${p.mesPlanilla || 'Julio'}`;
+        doc.text(pdfSubtext, 16, 28);
+
+        doc.text(cfg.nombreInstituto || 'SEI', 194, 22, { align: "right" });
+
+        doc.setTextColor(255, 0, 0);
+        doc.text(cfg.cuentaVoluntarios || p.cuentaCargo || '', 194, 28, { align: "right" });
+        doc.setTextColor(0, 0, 0);
+
+        const tableColumn = ["", "Apellidos", "Nombres", "DNI", "MontoMaximo", "Monto", "Observacion"];
+        const tableRows = detalles.map((det, idx) => [
+          idx + 1,
+          det.maestro ? (det.maestro.apellidos || det.maestro.lastName || '') : '',
+          det.maestro ? (det.maestro.nombre || det.maestro.firstName || '') : '',
+          det.maestro ? (det.maestro.dni || '') : '',
+          `S/. ${(det.maestro && det.maestro.montoMaximo ? det.maestro.montoMaximo : 0).toFixed(2)}`,
+          `S/. ${(parseFloat(det.monto) || 0).toFixed(2)}`,
+          det.observacion || ''
+        ]);
+
+        // Fila del total
+        tableRows.push(["", "", "", "", "", `S/. ${montoTotal.toFixed(2)}`, ""]);
+
+        // Invocación universal de autoTable
+        runAutoTable(doc, {
+          head: [tableColumn],
+          body: tableRows,
+          startY: 40,
+          theme: 'plain',
+          headStyles: { fillColor: [210, 210, 210], textColor: [0, 0, 0], fontStyle: 'bold', halign: 'center' },
+          styles: { fontSize: 8, cellPadding: 1.5, lineWidth: 0 },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 8 },
+            4: { halign: 'center' },
+            5: { halign: 'center' }
+          },
+          didParseCell: function(data) {
+            if (data.row.section === 'body' && data.row.index === tableRows.length - 1) { // Fila total
+              if (data.column.index === 5) {
+                data.cell.styles.fillColor = [180, 200, 180];
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.textColor = [0, 0, 0];
+              } else {
+                data.cell.styles.fillColor = [255, 255, 255];
+              }
+            } else if (data.row.section === 'body') {
+               if (data.row.index % 2 === 0) {
+                   data.cell.styles.fillColor = [255, 255, 255];
+               } else {
+                   data.cell.styles.fillColor = [230, 240, 230];
+               }
+            }
+          },
+          didDrawCell: function(data) {
+            if (data.row.section === 'body' && data.row.index < tableRows.length - 1) {
+              doc.setDrawColor(120, 180, 120);
+              if (typeof doc.setLineDash === 'function') {
+                doc.setLineDash([1, 1], 0);
+              }
+              doc.setLineWidth(0.5);
+              doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
+              if (typeof doc.setLineDash === 'function') {
+                doc.setLineDash([]);
+              }
+            }
+          }
+        });
+
+        const pageCount = doc.internal.getNumberOfPages();
+        const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        const dateString = new Date().toLocaleDateString('es-ES', dateOptions);
+
+        for (let i = 1; i <= pageCount; i++) {
+          doc.setPage(i);
+
+          // Firmas
+          doc.setDrawColor(150, 200, 150);
+          doc.setLineWidth(0.5);
+
+          // Admin
+          doc.line(30, 260, 90, 260);
+          doc.setFontSize(9);
+          doc.setFont("helvetica", "normal");
+          doc.text("Firma del Administrador", 60, 264, { align: "center" });
+          doc.setFont("helvetica", "bold");
+          doc.text(cfg.nombreAdministrador || 'Administrador', 60, 268, { align: "center" });
+
+          // Asistente
+          doc.line(120, 260, 180, 260);
+          doc.setFont("helvetica", "normal");
+          doc.text("Firma del Asistente", 150, 264, { align: "center" });
+          doc.setFont("helvetica", "bold");
+          doc.text(cfg.nombreAsistente || 'Asistente', 150, 268, { align: "center" });
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          doc.text(dateString, 14, 285);
+          doc.text(`Página ${i} de ${pageCount}`, 196, 285, { align: "right" });
+        }
+
+        doc.save(`Planilla_${p.codPlanilla || 'IP00000001'}.pdf`);
+      } catch (err) {
+        console.error('Error al exportar PDF:', err);
+        Swal.fire('Error', 'Ocurrió un error al generar el PDF: ' + err.message, 'error');
+      }
+    }
+
+    // ==========================================
+    // MÓDULO CONFIGURACIÓN DEL PROGRAMA
+    // ==========================================
+    function cargarFormularioConfig() {
+      const cfg = state.config || {};
+      document.getElementById('cfgNombreInstituto').value = cfg.nombreInstituto || '';
+      document.getElementById('cfgDireccionOficina').value = cfg.direccionOficina || '';
+      document.getElementById('cfgTelefonoRegion').value = cfg.telefonoRegion || '';
+      document.getElementById('cfgNombreAdministrador').value = cfg.nombreAdministrador || '';
+      document.getElementById('cfgCargoAdministrador').value = cfg.cargoAdministrador || '';
+      document.getElementById('cfgEmailCoordinador').value = cfg.emailCoordinador || '';
+      document.getElementById('cfgTelefonoCoordinador').value = cfg.telefonoCoordinador || '';
+      document.getElementById('cfgNombreAsistente').value = cfg.nombreAsistente || '';
+      document.getElementById('cfgCargoAsistente').value = cfg.cargoAsistente || '';
+      document.getElementById('cfgEmailAsistente').value = cfg.emailAsistente || '';
+      document.getElementById('cfgTelefonoAsistente').value = cfg.telefonoAsistente || '';
+      document.getElementById('cfgCuentaVoluntarios').value = cfg.cuentaVoluntarios || '';
+
+      const headerText = cfg.nombreInstituto ? cfg.nombreInstituto : 'SEI';
+      document.getElementById('regionHeaderDisplay').innerHTML = `<i class="bi bi-building"></i> ${headerText}`;
+    }
+
+    function guardarConfiguracion(e) {
+      e.preventDefault();
+      state.config = {
+        nombreInstituto: document.getElementById('cfgNombreInstituto').value.trim(),
+        direccionOficina: document.getElementById('cfgDireccionOficina').value.trim(),
+        telefonoRegion: document.getElementById('cfgTelefonoRegion').value.trim(),
+        nombreAdministrador: document.getElementById('cfgNombreAdministrador').value.trim(),
+        cargoAdministrador: document.getElementById('cfgCargoAdministrador').value.trim(),
+        emailCoordinador: document.getElementById('cfgEmailCoordinador').value.trim(),
+        telefonoCoordinador: document.getElementById('cfgTelefonoCoordinador').value.trim(),
+        nombreAsistente: document.getElementById('cfgNombreAsistente').value.trim(),
+        cargoAsistente: document.getElementById('cfgCargoAsistente').value.trim(),
+        emailAsistente: document.getElementById('cfgEmailAsistente').value.trim(),
+        telefonoAsistente: document.getElementById('cfgTelefonoAsistente').value.trim(),
+        cuentaVoluntarios: document.getElementById('cfgCuentaVoluntarios').value.trim()
+      };
+
+      localStorage.setItem('config_data', JSON.stringify(state.config));
+      const headerText = state.config.nombreInstituto ? state.config.nombreInstituto : 'SEI';
+      document.getElementById('regionHeaderDisplay').innerHTML = `<i class="bi bi-building"></i> ${headerText}`;
+      
+      // Actualizar vista de planilla si está activa
+      if (state.currentPlanilla) {
+        renderDetallePlanilla();
+      }
+
+      Swal.fire('Éxito', 'Configuración guardada exitosamente.', 'success');
+    }
+
+    function reiniciarTodoElSistema() {
+      Swal.fire({
+        title: '¿Limpiar todos los datos?',
+        text: 'Esta acción borrará la configuración y maestros para que puedas hacer pruebas 100% desde cero.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Sí, limpiar todo',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          localStorage.clear();
+          state.excelUrl = '';
+          state.excelHeaders = [];
+          state.maestros = [];
+          state.config = {
+            nombreInstituto: '',
+            direccionOficina: '',
+            telefonoRegion: '',
+            nombreAdministrador: '',
+            cargoAdministrador: '',
+            emailCoordinador: '',
+            telefonoCoordinador: '',
+            nombreAsistente: '',
+            cargoAsistente: '',
+            emailAsistente: '',
+            telefonoAsistente: '',
+            cuentaVoluntarios: ''
+          };
+          state.anios = [{ id: 1, anio: 2026, planillas: [] }];
+          state.currentPlanilla = {
+            codPlanilla: '',
+            fecCrea: new Date().toISOString().split('T')[0],
+            cuentaCargo: '',
+            mesPlanilla: MESES_ANIO[new Date().getMonth()],
+            notas: '',
+            detalles: []
+          };
+
+          document.getElementById('excelUrlInput').value = '';
+          actualizarEstadoExcelBadge(false, 0);
+          cargarFormularioConfig();
+          poblarFiltrosSelects();
+          filtrarMaestros();
+          cargarPlanillasPorAnio();
+          
+          Swal.fire('Limpiado', 'Todos los datos se han borrado. El sistema está listo para pruebas desde cero.', 'success');
+        }
+      });
+    }
+  </script>
+</body>
+</html>

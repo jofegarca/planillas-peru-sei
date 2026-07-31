@@ -1748,7 +1748,7 @@
         fechaProc = p.fecCrea.replace(/-/g, '');
       }
 
-      const cuentaCargo = (state.config.cuentaVoluntarios || p.cuentaCargo || '1941128883057').replace(/\s+/g, '');
+      const cuentaCargo = '1941128883057';
       const montoTotalStr = detalles.reduce((sum, d) => sum + (parseFloat(d.monto) || 0), 0).toFixed(2);
 
       const rows = [
